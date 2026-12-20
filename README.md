@@ -22,7 +22,7 @@ hetzner-k3s/
 │   ├── hcloud-microos-snapshots.pkr.hcl  # Packer template for MicroOS images
 │   └── README.md                # Setup instructions for MicroOS images
 ├── crds/                        # Gateway API CRDs and operators
-│   ├── main.tf                  # Gateway API CRDs, external-secrets, CloudNativePG, rabbitmq-cluster-operator
+│   ├── main.tf                  # Gateway API CRDs, external-secrets, CloudNativePG, rabbitmq-cluster-operator, opentelemetry-operator
 │   ├── variables.tf
 │   ├── providers.tf             # Azure backend + Kubernetes providers
 │   └── local.tf                 # Local settings
@@ -30,9 +30,9 @@ hetzner-k3s/
 │   ├── main.tf                  # ClusterIssuers, ClusterSecretStore, Nginx Gateway Fabric
 │   ├── redis.tf                 # Platform Redis
 │   ├── rabbitmq.tf              # Platform RabbitMQ (ExternalSecret + RabbitmqCluster; operator in crds/)
-│   ├── monitoring.tf              # LGTM+P namespace, Grafana secret, Alloy ConfigMap
-│   ├── monitoring-gateway-routes.tf # HTTPRoute → tranzr-gateway (no Ingress on Hetzner)
-│   ├── monitoring-*.tf            # helm_release: KPS, Grafana, Loki, Tempo, Alloy
+│   ├── openobserve.tf           # OpenObserve standalone + openobserve-collector + ExternalSecret
+│   ├── openobserve-locals.tf    # OpenObserve namespace, storage, hostnames, app-scoped filelog includes
+│   ├── openobserve-gateway-routes.tf # HTTPRoute → tranzr-gateway (observe.tranzzer.com & path-scoped rum.tranzzer.com)
 │   ├── variables.tf
 │   ├── providers.tf             # Azure backend + Kubernetes providers
 │   └── local.tf                 # Local settings
@@ -72,15 +72,16 @@ hetzner-k3s/
 - external-secrets-operator
 - CloudNativePG operator
 - rabbitmq-cluster-operator (CRDs + controllers in `rabbitmq-system`)
+- opentelemetry-operator (CRDs + controller in `opentelemetry-operator-system`)
 
 **By resources/ Terraform:**
 - cert-manager ClusterIssuers (Let's Encrypt staging & production)
 - Azure Key Vault ClusterSecretStore (for external-secrets)
-- Nginx Gateway Fabric (v2.3.0)
+- Nginx Gateway Fabric (v2.5.0)
 - Platform Redis (`redis-system`) and RabbitMQ instance (`RabbitmqCluster` in `rabbitmq-system`; operator installed in crds/)
-- **LGTM+P monitoring** (`monitoring-system`): remote `helm_release` charts (KPS, Grafana, Loki, Tempo, Alloy) with `yamlencode` values like Redis/RabbitMQ; **app-focused** (no kubelet/kube-state-metrics/node-exporter; OTLP + opt-in `prometheus-scrape: "true"` ServiceMonitors); external URLs via **Gateway API** `HTTPRoute` → shared `tranzr-gateway` in `tranzr-moves` (no Ingress); Alloy OTLP at `monitoring-alloy.monitoring-system:4317`; public Faro ingest at `https://faro.tranzzer.com` (port `12347`)
+- **OpenObserve observability** (`open-observe-system`): `openobserve-standalone` (`50Gi` `hcloud-volumes` PVC, 7-day retention) + `openobserve-collector` (`agent` + `gateway`, scoped strictly to `tranzr-moves-system` pod logs and OTLP logs/metrics/traces); external URLs via **Gateway API** `HTTPRoute` → shared `tranzr-gateway` in `tranzr-moves-system`
 
-**AKV prerequisites for monitoring:** `tranzr-grafana-admin-user`, `tranzr-grafana-admin-password`
+**AKV prerequisites for OpenObserve:** `tranzr-openobserve-root-email`, `tranzr-openobserve-root-password`, `tranzr-openobserve-report-server-secret`, `openobserve-ingest-auth`
 
 **AKV prerequisites for platform RabbitMQ:** `platform-rabbitmq-password`, `platform-rabbitmq-erlang-cookie` (operator-shaped secret `rabbitmq-credentials` in `rabbitmq-system`)
 
@@ -93,17 +94,14 @@ hetzner-k3s/
 
 Cutover from the old standalone CloudPirates Helm chart (`rabbitmq` 0.21.4) must destroy that release **before** applying the `RabbitmqCluster` (Service name `rabbitmq` collides otherwise). Orphan PVC `data-rabbitmq-0` can be deleted after cutover.
 
-**Hetzner production URLs** (Gateway API via `tranzr-gateway`, TLS from wildcard `*.tranzr.co.uk` cert):
+**Hetzner production URLs** (Gateway API via `tranzr-gateway`, TLS from wildcard `*.tranzzer.com` cert):
 
-- Grafana: https://grafana.tranzr.co.uk
-- Prometheus: https://prometheus.tranzr.co.uk
-- Alertmanager: https://alertmanager.tranzr.co.uk
+- OpenObserve UI/API: https://observe.tranzzer.com
+- OpenObserve RUM (path-scoped `/rum/v1/default` only): https://rum.tranzzer.com/rum/v1/default
 
-Requires `tranzr-gateway` in `tranzr-moves` (deployed by tranzr-gitops `gatewayApi.enabled`).
+Requires `tranzr-gateway` in `tranzr-moves-system` (deployed by tranzr-gitops `gatewayApi.enabled`).
 
-**In-cluster OTLP endpoint for Tranzr apps:** `http://monitoring-alloy.monitoring-system.svc.cluster.local:4317`
-
-**Public Faro (Drivers PWA / browser RUM):** `https://faro.tranzzer.com` → Alloy `faro.receiver` on Service port `12347`. Create Cloudflare DNS `faro.tranzzer.com` (A/CNAME) to the same LB as `grafana.tranzzer.com` if not covered by an existing wildcard.
+**In-cluster OTLP endpoint for Tranzzer apps:** `http://openobserve-collector-gateway-collector.open-observe-system.svc.cluster.local:4317`
 
 ## Prerequisites
 
