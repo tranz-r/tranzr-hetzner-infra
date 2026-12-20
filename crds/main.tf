@@ -81,3 +81,32 @@ resource "helm_release" "rabbitmq_cluster_operator" {
   timeout = 300
 }
 
+# Installs OpenTelemetryCollector CRDs + controller before resources/ deploys openobserve-collector.
+# cert-manager is already installed by infra-kube-hetzner, so admission webhooks use cert-manager.
+resource "helm_release" "opentelemetry_operator" {
+  name             = local.opentelemetryOperatorSettings.name
+  repository       = local.opentelemetryOperatorSettings.repository
+  chart            = local.opentelemetryOperatorSettings.name
+  version          = local.opentelemetryOperatorSettings.chart_version
+  namespace        = local.opentelemetryOperatorSettings.namespace
+  create_namespace = true
+
+  set = [
+    {
+      name  = "manager.collectorImage.repository"
+      value = "otel/opentelemetry-collector-contrib"
+    },
+    {
+      name  = "admissionWebhooks.certManager.enabled"
+      value = "true"
+    },
+    {
+      name  = "admissionWebhooks.autoGenerateCert.enabled"
+      value = "false"
+    },
+  ]
+
+  wait    = true
+  timeout = 300
+}
+

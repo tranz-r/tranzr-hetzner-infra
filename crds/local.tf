@@ -20,4 +20,11 @@ locals {
     repository    = "oci://registry-1.docker.io/cloudpirates"
     chart         = "rabbitmq-cluster-operator"
   }
+
+  opentelemetryOperatorSettings = {
+    name          = "opentelemetry-operator"
+    namespace     = "opentelemetry-operator-system"
+    chart_version = "0.132.0"
+    repository    = "https://open-telemetry.github.io/opentelemetry-helm-charts"
+  }
 }
