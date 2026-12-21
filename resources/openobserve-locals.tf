@@ -11,7 +11,7 @@ locals {
 
   openobserve_ui_hostname  = "observe.tranzzer.com"
   openobserve_rum_hostname = "rum.tranzzer.com"
-  openobserve_cors_origins = "https://drivers.tranzzer.com"
+  openobserve_cors_origins = "https://tranzzer.com,https://www.tranzzer.com,https://app.tranzzer.com,https://portal.tranzzer.com,https://admin.tranzzer.com,https://drivers.tranzzer.com,https://track.tranzzer.com"
 
   # Shared Gateway API gateway deployed by tranzr-gitops (wildcard *.tranzzer.com).
   openobserve_gateway = {
@@ -28,5 +28,11 @@ locals {
     "/var/log/pods/*/otel-collector/*.log",
     "/var/log/pods/*/otc-container/*.log",
     "/var/log/pods/*/openobserve-ingester/*.log",
+    # Deduplicate: .NET services export structured OTLP logs (with trace_id/span_id) directly to gateway:4317.
+    # Keep filelog/std active for non-OTLP pods (phonon, vroom, chatwoot, redis, postgres, migration jobs).
+    "/var/log/pods/tranzr-moves-system_*/tranzr-service/*.log",
+    "/var/log/pods/tranzr-moves-system_*/tranzr-gateway/*.log",
+    "/var/log/pods/tranzr-moves-system_*/worker/*.log",
+    "/var/log/pods/tranzr-moves-system_*/notifications/*.log",
   ]
 }
