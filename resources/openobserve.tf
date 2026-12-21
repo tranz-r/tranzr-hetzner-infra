@@ -92,8 +92,13 @@ resource "helm_release" "open_observe" {
         ZO_TELEMETRY                   = "false"
         ZO_COMPACT_DATA_RETENTION_DAYS = "7"
         ZO_WEB_URL                     = "https://${local.openobserve_ui_hostname}"
-        ZO_CORS_ALLOWED_ORIGINS        = local.openobserve_cors_origins
       }
+      extraEnv = [
+        {
+          name  = "ZO_CORS_ALLOWED_ORIGINS"
+          value = local.openobserve_cors_origins
+        },
+      ]
       persistence = {
         enabled      = true
         size         = "50Gi"
